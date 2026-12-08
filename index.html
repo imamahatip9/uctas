@@ -1,0 +1,376 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3 Taş Oyunu</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #141e30, #243b55);
+    font-family: Arial, sans-serif;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.game {
+    width: 100%;
+    max-width: 430px;
+    text-align: center;
+    background: rgba(255,255,255,0.08);
+    padding: 25px;
+    border-radius: 22px;
+    box-shadow: 0 10px 40px #0005;
+}
+
+h1 {
+    color: #ffd166;
+    margin-bottom: 8px;
+}
+
+.info {
+    color: #ddd;
+    margin-bottom: 20px;
+}
+
+.players {
+    display: flex;
+    justify-content: space-around;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.player {
+    padding: 12px;
+    border-radius: 12px;
+    background: #ffffff18;
+    flex: 1;
+}
+
+.active {
+    outline: 3px solid #ffd166;
+}
+
+.board {
+    width: 100%;
+    max-width: 330px;
+    aspect-ratio: 1;
+    margin: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px;
+    background: #ffffff12;
+    border-radius: 15px;
+}
+
+.cell {
+    border: none;
+    border-radius: 12px;
+    background: #ffffff20;
+    color: white;
+    font-size: 42px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.cell:hover {
+    background: #ffffff40;
+    transform: scale(1.04);
+}
+
+.red {
+    color: #ff6464;
+}
+
+.blue {
+    color: #60c7ff;
+}
+
+.status {
+    margin: 22px 0;
+    font-size: 18px;
+    font-weight: bold;
+    min-height: 25px;
+}
+
+button.restart {
+    border: none;
+    background: #ffd166;
+    color: #222;
+    padding: 13px 25px;
+    border-radius: 12px;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button.restart:hover {
+    background: #ffb703;
+}
+
+.rules {
+    color: #ccc;
+    font-size: 13px;
+    margin-top: 20px;
+    line-height: 1.6;
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <h1>🎮 3 TAŞ OYUNU</h1>
+    <div class="info">İki kişilik strateji oyunu</div>
+
+    <div class="players">
+        <div class="player active" id="player1">
+            🔴 Oyuncu 1
+            <div id="count1">3 Taş</div>
+        </div>
+
+        <div class="player" id="player2">
+            🔵 Oyuncu 2
+            <div id="count2">3 Taş</div>
+        </div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="status" id="status">
+        Oyuncu 1 başlıyor!
+    </div>
+
+    <button class="restart" onclick="restartGame()">
+        🔄 Yeni Oyun
+    </button>
+
+    <div class="rules">
+        Önce üç taşınızı tahtaya yerleştirin.
+        Daha sonra taşlarınızı hareket ettirin.
+        Yatay, dikey veya çapraz üçlü yapan kazanır!
+    </div>
+
+</div>
+
+<script>
+let board = Array(9).fill(null);
+
+let currentPlayer = "red";
+
+let placed = {
+    red: 0,
+    blue: 0
+};
+
+let selected = null;
+let gameOver = false;
+let phase = "place";
+
+const winningLines = [
+    [0,1,2],
+    [3,4,5],
+    [6,7,8],
+    [0,3,6],
+    [1,4,7],
+    [2,5,8],
+    [0,4,8],
+    [2,4,6]
+];
+
+const adjacent = [
+    [1,3,4],
+    [0,2,3,4,5],
+    [1,4,5],
+    [0,1,4,6,7],
+    [0,1,2,3,5,6,7,8],
+    [1,2,4,7,8],
+    [3,4,7],
+    [3,4,5,6,8],
+    [4,5,7]
+];
+
+const boardElement = document.getElementById("board");
+
+function createBoard() {
+    boardElement.innerHTML = "";
+
+    for (let i = 0; i < 9; i++) {
+        const cell = document.createElement("button");
+
+        cell.className = "cell";
+        cell.dataset.index = i;
+        cell.onclick = () => handleClick(i);
+
+        boardElement.appendChild(cell);
+    }
+
+    render();
+}
+
+function render() {
+    document.querySelectorAll(".cell").forEach((cell, i) => {
+        cell.textContent =
+            board[i] === "red" ? "●" :
+            board[i] === "blue" ? "●" : "";
+
+        cell.className = "cell";
+
+        if (board[i]) {
+            cell.classList.add(board[i]);
+        }
+
+        if (selected === i) {
+            cell.style.outline = "3px solid #ffd166";
+        } else {
+            cell.style.outline = "none";
+        }
+    });
+
+    document.getElementById("count1").textContent =
+        (3 - placed.red) + " Taş Bekliyor";
+
+    document.getElementById("count2").textContent =
+        (3 - placed.blue) + " Taş Bekliyor";
+
+    document.getElementById("player1").classList.toggle(
+        "active", currentPlayer === "red"
+    );
+
+    document.getElementById("player2").classList.toggle(
+        "active", currentPlayer === "blue"
+    );
+}
+
+function handleClick(index) {
+    if (gameOver) return;
+
+    if (phase === "place") {
+        if (board[index] !== null) return;
+
+        board[index] = currentPlayer;
+        placed[currentPlayer]++;
+
+        if (checkWin()) return;
+
+        if (placed.red === 3 && placed.blue === 3) {
+            phase = "move";
+            document.getElementById("status").textContent =
+                "Taşlar yerleştirildi! Taşınızı seçin.";
+        } else {
+            switchPlayer();
+        }
+    }
+
+    else if (phase === "move") {
+
+        if (selected === null) {
+
+            if (board[index] === currentPlayer) {
+                selected = index;
+
+                document.getElementById("status").textContent =
+                    "Taşınızı götürmek istediğiniz yeri seçin.";
+            }
+
+        } else {
+
+            if (index === selected) {
+                selected = null;
+            }
+
+            else if (board[index] === currentPlayer) {
+                selected = index;
+            }
+
+            else if (
+                board[index] === null &&
+                adjacent[selected].includes(index)
+            ) {
+                board[index] = currentPlayer;
+                board[selected] = null;
+                selected = null;
+
+                if (checkWin()) return;
+
+                switchPlayer();
+            }
+        }
+    }
+
+    render();
+}
+
+function checkWin() {
+    for (const line of winningLines) {
+        const [a,b,c] = line;
+
+        if (
+            board[a] &&
+            board[a] === board[b] &&
+            board[b] === board[c]
+        ) {
+            gameOver = true;
+
+            document.getElementById("status").textContent =
+                (currentPlayer === "red" ? "🔴 Oyuncu 1" : "🔵 Oyuncu 2")
+                + " KAZANDI! 🎉";
+
+            render();
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function switchPlayer() {
+    currentPlayer =
+        currentPlayer === "red" ? "blue" : "red";
+
+    selected = null;
+
+    document.getElementById("status").textContent =
+        currentPlayer === "red"
+        ? "🔴 Oyuncu 1'in sırası"
+        : "🔵 Oyuncu 2'nin sırası";
+}
+
+function restartGame() {
+    board = Array(9).fill(null);
+
+    currentPlayer = "red";
+
+    placed = {
+        red: 0,
+        blue: 0
+    };
+
+    selected = null;
+    gameOver = false;
+    phase = "place";
+
+    document.getElementById("status").textContent =
+        "Oyuncu 1 başlıyor!";
+
+    render();
+}
+
+createBoard();
+</script>
+
+</body>
+</html>
